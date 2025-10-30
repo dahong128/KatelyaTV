@@ -1432,7 +1432,9 @@ export async function saveSkipConfig(
       cacheManager.cacheSkipConfigs(cachedConfigs);
     }
 
-    console.log('跳过配置已保存:', key);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('跳过配置已保存:', key);
+    }
   } catch (err) {
     console.error('保存跳过配置失败:', err);
     throw err;
@@ -1539,7 +1541,9 @@ export async function deleteSkipConfig(source: string, id: string): Promise<void
       cacheManager.cacheSkipConfigs(cachedConfigs);
     }
 
-    console.log('跳过配置已删除:', key);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('跳过配置已删除:', key);
+    }
   } catch (err) {
     console.error('删除跳过配置失败:', err);
     throw err;
