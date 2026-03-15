@@ -2,9 +2,7 @@
 
 import { AdminConfig } from './admin.types';
 import { D1Storage } from './d1.db';
-import { KvrocksStorage } from './kvrocks.db';
 import { LocalStorage } from './localstorage.db';
-import { RedisStorage } from './redis.db';
 import { Favorite, IStorage, PlayRecord } from './types';
 import { UpstashRedisStorage } from './upstash.db';
 
@@ -19,15 +17,48 @@ const STORAGE_TYPE =
     | undefined) || 'localstorage';
 
 // 创建存储实例
+function isEdgeRuntime(): boolean {
+  // NEXT_RUNTIME is set by Next.js; EdgeRuntime is defined on edge
+  // Both checks are used for robustness across environments
+  return (
+    (typeof (globalThis as any).EdgeRuntime !== 'undefined') ||
+    process.env.NEXT_RUNTIME === 'edge'
+  );
+}
+
 function createStorage(): IStorage {
   const storageType = STORAGE_TYPE;
   
   try {
     switch (storageType) {
-      case 'redis':
+      case 'redis': {
+        // Redis client (node-only). In Edge, fall back.
+        if (isEdgeRuntime()) {
+          // Prefer Upstash on Edge if configured; otherwise local fallback
+          if (process.env.UPSTASH_URL && process.env.UPSTASH_TOKEN) {
+            return new UpstashRedisStorage();
+          }
+          return new LocalStorage();
+        }
+        // Lazy-require to avoid bundling node deps in Edge builds
+        // eslint-disable-next-line @typescript-eslint/no-implied-eval
+        const _require = eval('require') as NodeRequire;
+        const { RedisStorage } = _require('./redis.db');
         return new RedisStorage();
-      case 'kvrocks':
+      }
+      case 'kvrocks': {
+        // Kvrocks client (node-only). In Edge, fall back.
+        if (isEdgeRuntime()) {
+          if (process.env.UPSTASH_URL && process.env.UPSTASH_TOKEN) {
+            return new UpstashRedisStorage();
+          }
+          return new LocalStorage();
+        }
+        // eslint-disable-next-line @typescript-eslint/no-implied-eval
+        const _require = eval('require') as NodeRequire;
+        const { KvrocksStorage } = _require('./kvrocks.db');
         return new KvrocksStorage();
+      }
       case 'upstash':
         return new UpstashRedisStorage();
       case 'd1':
